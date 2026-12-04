@@ -1,118 +1,43 @@
 /**
  * Module to get translation from a locales variable
- * @author: Uriel Curiel <urielcurrel@outlook.com>
+ * @author: Uriel Curiel <urielcuriel@outlook.com>
  */
-import axios from "axios";
-import { evalKey, formatValue, getDeepValue, mergeDeep } from "./helpers";
-import { ILocales, IFormatParam } from "./types";
+import { resolveNode } from "./compiled";
+import { compileLocale } from "./compiler";
+import { I18nCore } from "./core";
+import type { IFormatParam, ILocales } from "./types";
+
 /**
- * @description: Gets the translation from a locales variable
- * @param {string} defaultLocale - The default locale
- * @param {ILocales} locales - The locales variable
+ * Full build: accepts raw locale objects and compiles them when they are
+ * loaded. Use `i18n_modern/runtime` when every locale is precompiled.
  */
-export class i18nModern {
-  private _locales: ILocales = {};
-  private _defaultLocale!: string;
-  private previousTranslations: any = {};
-  ready!: Promise<void>;
-  constructor(defaultLocale: string, locales?: ILocales | string) {
-    this._defaultLocale = defaultLocale;
-    if (locales) {
-      if (typeof locales === "string") {
-        this.loadFromUrl(locales, defaultLocale);
-      } else {
-        this.loadFromValue(locales, defaultLocale);
-      }
-    }
-  }
-
-  // default locale getter
-  get defaultLocale(): string {
-    return this._defaultLocale;
-  }
-
-  // default locale setter
-  set defaultLocale(value: string) {
-    this._defaultLocale = value;
-  }
+export class I18nModern<T extends ILocales = ILocales> extends I18nCore<T> {
+  protected static override compiler = compileLocale;
 
   /**
-   * function to load a locales from url using axios
-   * @param localesUrl: string
-   * @param localeIdentify: string
-   */
-  loadFromUrl(localesUrl: string, localeIdentify: string) {
-    this.ready = axios.get(localesUrl).then((response) => {
-      this._locales[localeIdentify] = mergeDeep(
-        this._locales[this._defaultLocale],
-        response.data
-      );
-    });
-  }
-  /**
-   * function to load a locales from a value
-   * @param locales: ILocales
-   * @param localeIdentify: string
-   */
-  loadFromValue(locales: ILocales, localeIdentify: string) {
-    this._locales[localeIdentify] = mergeDeep(
-      this._locales[this._defaultLocale],
-      locales
-    );
-  }
-
-  /**
-   * function to get a translation with memoization from a key and format params
-   * @param key:string,
-   * @param params:IFormatParam
-   * @returns {string}
-   */
-  get(key: string, params: { locale?: string; values?: IFormatParam }) {
-    try {
-      params.locale = params.locale ?? this._defaultLocale;
-      const previous = JSON.stringify({ key, params });
-      if (this.previousTranslations && this.previousTranslations[previous]) {
-        return this.previousTranslations[previous];
-      } else {
-        const translation = getDeepValue(this._locales[params.locale], key);
-        this.previousTranslations[previous] = this.getTranslation(
-          translation,
-          params.values
-        );
-        return this.previousTranslations[previous];
-      }
-    } catch (error) {
-      console.error(`the key ${key} is not defined in locales`);
-    }
-  }
-
-  /**
-   * function to get a translation from object and formant there
-   * @param { Object} translation
-   * @param {IFormatParam} params
-   * @returns {string}
+   * function to get a translation from a raw translation value
+   * @deprecated kept for compatibility, use `get`
    */
   getTranslation(
     translation: any,
     values?: IFormatParam,
-    defaultTranslation?: string
-  ): string {
-    if (translation["default"]) defaultTranslation = translation["default"];
-    if (typeof translation !== "string") {
-      const key = Object.keys(translation).find((key) => evalKey(key, values));
-
-      if (key)
-        return this.getTranslation(
-          translation[key],
-          values,
-          defaultTranslation
-        );
-      return this.getTranslation(
-        defaultTranslation,
-        values,
-        defaultTranslation
-      );
-    }
-    return formatValue(translation, values);
+    defaultTranslation?: string,
+    contextKey?: string
+  ): string | undefined {
+    const root = compileLocale({ t: translation, d: defaultTranslation } as any)
+      .r.k;
+    return resolveNode(
+      root.t,
+      values,
+      { locale: this.locale, strict: false },
+      contextKey,
+      typeof root.d === "object" && !Array.isArray(root.d) ? undefined : root.d
+    );
   }
 }
+
+export { compileLocale } from "./compiler";
+export { matchLocale } from "./core";
+export { isCompiledLocale } from "./compiled";
+export type { CompiledLocale } from "./compiled";
+export type * from "./types";

@@ -1,3 +1,21 @@
+import { evaluateExpression } from "./evaluator";
+
+/**
+ * function to check if running in development mode
+ * @returns {boolean}
+ */
+export function isDevelopmentMode(): boolean {
+  // Check for Vite dev mode
+  if (typeof import.meta !== "undefined" && import.meta.env) {
+    return import.meta.env.DEV === "true";
+  }
+  // Fallback to NODE_ENV
+  if (typeof process !== "undefined" && process.env) {
+    return process.env.NODE_ENV === "development";
+  }
+  return false;
+}
+
 /**
  * function to get value from deep object
  * @param {object} obj - object to get value from
@@ -5,8 +23,11 @@
  * @returns {any}
  */
 export function getDeepValue(obj: any, path: string): any {
-  if (path.indexOf(".") === -1) {
-    return obj[path];
+  if (obj == null) {
+    return undefined;
+  }
+  if (!path.includes(".")) {
+    return obj?.[path];
   }
   const keys = path.split(".");
   let value = obj;
@@ -28,19 +49,32 @@ export function getDeepValue(obj: any, path: string): any {
  * @returns {boolean}
  */
 export function evalKey(key: string, values?: object): boolean {
-  if (!isSafeString(key)) {
-    console.error("evalKey: key is not a safe string");
-    return false;
-  }
-  const logicalOperatorsJsList = ["==", "!=", ">", "<", ">=", "<="];
-  key = formatValue(key, values);
+  const logicalOperatorsJsList = [
+    "===",
+    "!==",
+    "==",
+    "!=",
+    ">=",
+    "<=",
+    ">",
+    "<",
+  ];
+  const formattedKey = formatValue(key, values);
+
   //check if key include an operator
-  if (logicalOperatorsJsList.some((logical) => key.includes(logical))) {
-    return eval(key);
+  if (
+    logicalOperatorsJsList.some((logical) => formattedKey.includes(logical))
+  ) {
+    // Use the custom evaluator instead of eval
+    if (!isSafeString(formattedKey)) {
+      return false;
+    }
+    return evaluateExpression(formattedKey, values || {}, isDevelopmentMode());
   } else {
     if (values)
       return (
-        Object.keys(values).includes(key) || Object.values(values).includes(key)
+        Object.keys(values).includes(formattedKey) ||
+        Object.values(values).includes(formattedKey)
       );
     return false;
   }
@@ -52,7 +86,10 @@ export function evalKey(key: string, values?: object): boolean {
  * @param {object} value - value to replace
  * @returns {string}
  */
-export function formatValue(str: string, value: any): string {
+export function formatValue(str: string, value?: Record<string, any>): string {
+  if (!value || typeof value !== "object") {
+    return str;
+  }
   return str.replace(/\[(.*?)\]/g, (a, b) => {
     return Object.prototype.hasOwnProperty.call(value, b) &&
       value[b] !== null &&
@@ -117,7 +154,7 @@ export function isSafeString(str: string): boolean {
     "script",
   ];
   const regexValidExpression =
-    /^(?:\[?(\d+|\w+)\]?)(?:(?:(?:\s?)(?:[\>\=\!\<\|\&]?){2}(?:\s?)(?:\[?(\d+|\w+)\]?)(?:[\>\=\!\<\|\&]?){2})*)?$/g;
+    /^(?:\[?(\d+|\w+)\]?)(?:(?:(?:\s?)(?:[\>\=\!\<\|\&]?){2,3}(?:\s?)(?:\[?(\d+|\w+)\]?)(?:[\>\=\!\<\|\&]?){2,3})*)?$/g;
   return (
     regexValidExpression.test(str) &&
     reservedWords.every((word) => !str.includes(word))
