@@ -6,10 +6,3 @@ saveTextLockfile = true
 
 [test]
 root = "src/__tests__"
-
-[build]
-root = "src"
-outdir = "dist"
-minify = true
-target = "browser"
-format = "esm"
