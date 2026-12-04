@@ -60,7 +60,12 @@
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "bun run build && bun test"
   },
-  "keywords": [],
+  "keywords": [
+    "i18n",
+    "translation",
+    "localization",
+    "internationalization"
+  ],
   "author": "",
   "license": "ISC",
   "devDependencies": {
