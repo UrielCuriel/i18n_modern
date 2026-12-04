@@ -4,11 +4,11 @@
  *   const { t, locale, setLocale } = useI18n(i18n);
  */
 import { useSyncExternalStore } from "react";
-import type { I18nCore } from "./core";
-import type { ILocales } from "./types";
+import type { I18nInstance } from "./core";
 
-export interface I18nBinding<T extends ILocales = ILocales> {
-  t: I18nCore<T>["t"];
+export interface I18nBinding<I extends I18nInstance = I18nInstance> {
+  /** keeps the typed keys of the instance */
+  t: I["t"];
   locale: string;
   setLocale: (locale: string) => Promise<void>;
 }
@@ -17,9 +17,7 @@ export interface I18nBinding<T extends ILocales = ILocales> {
  * Re-renders the component when the locale or the loaded translations
  * change.
  */
-export function useI18n<T extends ILocales = ILocales>(
-  i18n: I18nCore<T>
-): I18nBinding<T> {
+export function useI18n<I extends I18nInstance>(i18n: I): I18nBinding<I> {
   const snapshot = () => i18n.revision;
   useSyncExternalStore(i18n.subscribe, snapshot, snapshot);
   return {

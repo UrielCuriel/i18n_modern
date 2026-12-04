@@ -21,6 +21,18 @@ import type {
 
 declare const BUILD_VERSION: string;
 
+/**
+ * What the framework bindings need from an instance. Written so that an
+ * instance with typed keys, `I18nModern<typeof en>`, fits it as well.
+ */
+export interface I18nInstance {
+  t: (key: never, values?: IFormatParam, locale?: string) => string;
+  readonly locale: string;
+  readonly revision: number;
+  subscribe: (listener: () => void) => () => void;
+  setLocale: (locale: string) => Promise<void>;
+}
+
 export type LocaleCompiler = (locale: ILocales) => CompiledLocale;
 
 function isDevelopmentMode(): boolean {

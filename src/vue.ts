@@ -6,11 +6,11 @@
  */
 import { computed, getCurrentScope, onScopeDispose, shallowRef } from "vue";
 import type { ComputedRef } from "vue";
-import type { I18nCore } from "./core";
-import type { ILocales } from "./types";
+import type { I18nInstance } from "./core";
 
-export interface I18nBinding<T extends ILocales = ILocales> {
-  t: I18nCore<T>["t"];
+export interface I18nBinding<I extends I18nInstance = I18nInstance> {
+  /** keeps the typed keys of the instance */
+  t: I["t"];
   locale: ComputedRef<string>;
   setLocale: (locale: string) => Promise<void>;
 }
@@ -19,9 +19,7 @@ export interface I18nBinding<T extends ILocales = ILocales> {
  * `t` and `locale` are reactive: templates and computed values that use
  * them update when the locale or the loaded translations change.
  */
-export function useI18n<T extends ILocales = ILocales>(
-  i18n: I18nCore<T>
-): I18nBinding<T> {
+export function useI18n<I extends I18nInstance>(i18n: I): I18nBinding<I> {
   const revision = shallowRef(i18n.revision);
   const stop = i18n.subscribe(() => {
     revision.value = i18n.revision;
@@ -30,10 +28,10 @@ export function useI18n<T extends ILocales = ILocales>(
     onScopeDispose(stop);
   }
   return {
-    t: (key, values, locale) => {
+    t: ((key, values, locale) => {
       void revision.value; // track
       return i18n.t(key, values, locale);
-    },
+    }) as I["t"],
     locale: computed(() => {
       void revision.value;
       return i18n.locale;

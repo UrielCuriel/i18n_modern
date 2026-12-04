@@ -9,6 +9,7 @@ import type { ILocales } from "./types";
 export class I18nModern<T extends ILocales = ILocales> extends I18nCore<T> {}
 
 export { matchLocale } from "./core";
+export type { I18nInstance } from "./core";
 export { isCompiledLocale } from "./compiled";
 export type { CompiledLocale } from "./compiled";
 export type * from "./types";

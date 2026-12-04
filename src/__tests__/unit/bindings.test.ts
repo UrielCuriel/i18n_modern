@@ -75,3 +75,33 @@ describe("store", () => {
     expect(seen).toEqual(["Hi Ana", "Hola Ana"]);
   });
 });
+
+describe("typed instances", () => {
+  it("bindings keep the typed keys of the instance", () => {
+    const messages = { home: { title: "Home" } };
+    const i18n = new I18nModern<typeof messages>("en", messages);
+
+    const Title = () => {
+      const { t } = useReactI18n(i18n);
+      // @ts-expect-error unknown key
+      t("home.nope");
+      return createElement("h1", null, t("home.title"));
+    };
+    expect(renderToString(createElement(Title))).toBe("<h1>Home</h1>");
+
+    const scope = effectScope();
+    scope.run(() => {
+      const { t } = useVueI18n(i18n);
+      // @ts-expect-error unknown key
+      t("home.nope");
+      expect(t("home.title")).toBe("Home");
+    });
+    scope.stop();
+
+    toStore(i18n).subscribe(($i18n) => {
+      // @ts-expect-error unknown key
+      $i18n.t("home.nope");
+      expect($i18n.t("home.title")).toBe("Home");
+    })();
+  });
+});
