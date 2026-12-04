@@ -440,11 +440,12 @@ A suggested layout, not covered by this package's tests:
 
 ### Server rendering (TanStack Start, React)
 
-The [documentation site](https://github.com/UrielCuriel/i18n_modern-site) is built this way. Three rules keep the server render and the browser in agreement:
+The [documentation site](https://github.com/UrielCuriel/i18n_modern-site) is built this way. Four rules keep the text, the URL and the server render in agreement:
 
-- Create one instance per request, never a module-level one, so requests do not share a current locale. In TanStack Start that means creating it in `getRouter()` and passing it in the router `context`.
-- Set the locale before anything renders (in a route's `beforeLoad`), with `await i18n.setLocale(locale)`.
-- Send the locale with the page and load it in the browser before hydration. The browser does not run `beforeLoad` again for a server-rendered page, so without this a page rendered in Spanish hydrates in the default locale and React reports a hydration error.
+- Create one instance per request, never a module-level one, so requests do not share state. In TanStack Start that means creating it in `getRouter()` and passing it in the router `context`.
+- Let the URL own the locale: read it from the path in components and pass it to `t(key, values, locale)`.
+- In a route's `beforeLoad`, only load the language (`i18n.load(locale)`). Do not call `setLocale` there: the router also runs `beforeLoad` when it preloads a link, so hovering a link to another language would change the text of the current page.
+- Send the names of the loaded languages with the page and load them in the browser before hydration. The browser does not run `beforeLoad` again for a server-rendered page, so without this a page rendered in Spanish hydrates in the default locale and React reports a hydration error.
 
 ```tsx
 export function getRouter() {
@@ -457,15 +458,28 @@ export function getRouter() {
   return createRouter({
     routeTree,
     context: { i18n },
-    dehydrate: () => ({ locale: i18n.locale }),
-    hydrate: async (data: { locale: string }) => {
-      await i18n.setLocale(data.locale);
+    dehydrate: () => ({ locales: i18n.availableLocales }),
+    hydrate: async (data: { locales: string[] }) => {
+      await Promise.all(
+        data.locales.map((id) => i18n.hasLocale(id) || i18n.load(id))
+      );
     },
   });
 }
-```
 
-In components, `useI18n(useRouter().options.context.i18n)` from `i18n_modern/react` returns `t`, typed with the keys of the instance.
+// a hook for components
+export function useI18n() {
+  const i18n = useRouter().options.context.i18n;
+  const locale = useParams({ strict: false }).locale ?? "en";
+  // re-renders the component when a language finishes loading
+  const { t } = useBinding(i18n); // useI18n from "i18n_modern/react"
+  return {
+    locale,
+    t: (key: LocaleKeys<typeof en>, values?: IFormatParam) =>
+      t(key, values, locale),
+  };
+}
+```
 
 ## Breaking Changes <a id="breaking-changes"></a>
 
