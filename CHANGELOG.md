@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [3.0.0](https://github.com/UrielCuriel/i18n_modern/compare/v2.1.0...v3.0.0) (2026-12-04)
+
+### ⚠ BREAKING CHANGES
+
+- fallback is resolved when a key is read (`es-MX → es → default`) instead of merged when a locale is loaded
+- loading a locale twice adds to it instead of replacing it
+- conditions are evaluated against the values: `===` compares real value types and an unquoted word no longer matches everything
+- `MAX_CACHE_SIZE` is removed
+- the package is ESM only, with an `exports` map
+- a `Date` value is shown as a localized date and `[name:format]` placeholders are formats
+
+### Features
+
+- compile messages on load, fallback chain, runtime build and Bun tooling ([f7a5a15](https://github.com/UrielCuriel/i18n_modern/commit/f7a5a15bb19d24b76c6be0220885fdd84f74645a))
+- placeholder formats and React, Vue and store bindings ([a644644](https://github.com/UrielCuriel/i18n_modern/commit/a644644efe90039bf8b60bfb2bd81a521d4c77c1))
+
 ## [2.1.0](https://github.com/UrielCuriel/i18n_modern/compare/v2.0.3...v2.1.0) (2025-11-14)
 
 ### Features
@@ -58,6 +74,17 @@ const i18n = new I18nModern("en-US", locales);
 ### Changed
 
 - Class naming to follow TypeScript/JavaScript conventions
+
+## [1.1.0](https://github.com/UrielCuriel/i18n_modern/compare/v1.0.0...v1.1.0) (2021-07-27)
+
+### Features
+
+- add documentation ([46f7077](https://github.com/UrielCuriel/i18n_modern/commit/46f7077e641a9782e51082f16b58417d9afd5dcd))
+- add husky and standard version ([49b3cf5](https://github.com/UrielCuriel/i18n_modern/commit/49b3cf5b597d6215c0f34b6db8ccbe1d12020c5c))
+
+### Bug Fixes
+
+- modified regex to validate keys before using eval function ([f63b3bf](https://github.com/UrielCuriel/i18n_modern/commit/f63b3bfeb75b225db90a5361150365acbe88cc76))
 
 ---
 

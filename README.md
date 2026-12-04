@@ -438,6 +438,35 @@ A suggested layout, not covered by this package's tests:
 - Use `i18n_modern/runtime` in the views.
 - Keep the chosen locale in the main process (it also owns native menus and the saved preference) and tell the views through your typed RPC: a `getLocale` request when a view starts and a `localeChanged` message when it changes, each ending in `i18n.setLocale(locale)`.
 
+### Server rendering (TanStack Start, React)
+
+The [documentation site](https://github.com/UrielCuriel/i18n_modern-site) is built this way. Three rules keep the server render and the browser in agreement:
+
+- Create one instance per request, never a module-level one, so requests do not share a current locale. In TanStack Start that means creating it in `getRouter()` and passing it in the router `context`.
+- Set the locale before anything renders (in a route's `beforeLoad`), with `await i18n.setLocale(locale)`.
+- Send the locale with the page and load it in the browser before hydration. The browser does not run `beforeLoad` again for a server-rendered page, so without this a page rendered in Spanish hydrates in the default locale and React reports a hydration error.
+
+```tsx
+export function getRouter() {
+  const i18n = new I18nModern<typeof en>({
+    defaultLocale: "en",
+    locales: en,
+    loader: (locale) => import(`./locales/${locale}.ts`),
+  });
+
+  return createRouter({
+    routeTree,
+    context: { i18n },
+    dehydrate: () => ({ locale: i18n.locale }),
+    hydrate: async (data: { locale: string }) => {
+      await i18n.setLocale(data.locale);
+    },
+  });
+}
+```
+
+In components, `useI18n(useRouter().options.context.i18n)` from `i18n_modern/react` returns `t`, typed with the keys of the instance.
+
 ## Breaking Changes <a id="breaking-changes"></a>
 
 ### Version 3.0.0

@@ -1,6 +1,6 @@
 {
   "name": "i18n_modern",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "description": "library for add dynamic localization for node an browsers",
   "type": "module",
   "main": "./dist/index.js",
