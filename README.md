@@ -300,14 +300,23 @@ i18n.t("home.greetings", { name: "Uriel" }); // uses the current locale
 const unsubscribe = i18n.subscribe(() => render());
 ```
 
-`subscribe` is all a UI framework needs. For React:
+Bindings are included for React, Vue 3 and Svelte-style stores. The frameworks are optional peer dependencies and are never bundled.
 
 ```typescript
-const useT = () => {
-  useSyncExternalStore(i18n.subscribe.bind(i18n), () => i18n.locale);
-  return i18n.t;
-};
+// React: re-renders the component on changes
+import { useI18n } from "i18n_modern/react";
+const { t, locale, setLocale } = useI18n(i18n);
+
+// Vue 3: `t` and `locale` are reactive in templates and computed values
+import { useI18n } from "i18n_modern/vue";
+const { t, locale, setLocale } = useI18n(i18n);
+
+// Svelte or anything that understands the store contract
+import { toStore } from "i18n_modern/store";
+const i18n$ = toStore(i18n); // {$i18n$.t("home.title")}
 ```
+
+For anything else, `i18n.subscribe(listener)` plus `i18n.revision` (a number that grows on every change) is enough to build a binding.
 
 Loading the same locale more than once adds to what is already there, so a locale can be split by screen and loaded when the screen opens.
 
@@ -349,6 +358,34 @@ i18n.get("files", { values: { files: 3 } }); // "3 files"
 
 Categories are `zero`, `one`, `two`, `few`, `many` and `other`, as each language needs them.
 
+### Number and date formats
+
+A placeholder can name a format, which uses `Intl` with the locale of the message:
+
+```json
+{
+  "total": "Total: [amount:currency:USD]",
+  "views": "[n:number] views ([n:compact])",
+  "progress": "[ratio:percent] done",
+  "due": "Due on [when:date:long]"
+}
+```
+
+| Format                                                                      | Example output (en-US)            |
+| --------------------------------------------------------------------------- | --------------------------------- |
+| `number`, `integer`, `compact`, `percent`                                   | `1,234.5`, `1,235`, `1.2K`, `25%` |
+| `currency:<code>`                                                           | `$1,234.50`                       |
+| `date`, `time`, `datetime` (optional `:short`, `:medium`, `:long`, `:full`) | `Mar 5, 2026`                     |
+
+A `Date` value without a format is shown as `date`. Add your own with `formats` in the configuration; they take precedence over the built-in ones:
+
+```typescript
+new I18nModern({
+  defaultLocale: "en",
+  formats: { upper: (value, locale, argument) => String(value).toUpperCase() },
+}); // "[name:upper]"
+```
+
 ### Strict static keys
 
 By default a static key such as `male` matches when _any_ value equals it, which is how previous versions worked. With `strict: true` it only matches the variable in context, so `{ name: "male" }` can never select the `male` branch by accident. Recommended for new projects.
@@ -365,7 +402,7 @@ i18n.get("home.nope"); // compile error
 
 ### Precompiled locales and the runtime build
 
-`i18n_modern/runtime` is the same class without the tokenizer and parser (about 2.5 KB gzip instead of 4 KB). It only accepts locales compiled ahead of time, which also removes the parsing work from startup. There are three ways to compile:
+`i18n_modern/runtime` is the same class without the tokenizer and parser (about 3 KB gzip instead of 4.5 KB). It only accepts locales compiled ahead of time, which also removes the parsing work from startup. There are three ways to compile:
 
 ```bash
 # CLI: a file or a directory of <locale>.json files
@@ -411,11 +448,10 @@ A suggested layout, not covered by this package's tests:
 - The translation cache and `I18nModern.MAX_CACHE_SIZE` are gone; nothing is stale after loading translations.
 - The package is ESM only and declares `exports`: import from `i18n_modern`, `i18n_modern/runtime`, `i18n_modern/fs` or `i18n_modern/macro`.
 - `get()` uses the current locale (`setLocale`) when no `locale` is given; it starts as the default locale.
+- A `Date` value is shown as a localized date instead of `Date.prototype.toString()`, and placeholders shaped like `[name:format]` are now formats.
 
 ### Version 2.0.0
 
 The main class has been renamed from `i18nModern` to `I18nModern` to follow TypeScript/JavaScript PascalCase convention for classes.
 
 **Migration Required:** Update all imports and instantiations from `new i18nModern()` to `new I18nModern()`.
-
-See [MIGRATION_GUIDE.md](./MIGRATION_GUIDE.md) for detailed instructions and examples.

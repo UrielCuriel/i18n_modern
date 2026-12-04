@@ -321,3 +321,56 @@ describe("matchLocale", () => {
     expect(matchLocale(["fr"], available, "en")).toBe("en");
   });
 });
+
+describe("placeholder formats", () => {
+  const when = new Date(Date.UTC(2026, 2, 5, 12, 0, 0));
+  const i18n = new I18nModern({
+    defaultLocale: "en-US",
+    locales: {
+      total: "Total: [amount:currency:USD]",
+      views: "[n:number] views ([n:compact])",
+      ratio: "[r:percent] done",
+      round: "[n:integer]",
+      day: "On [when:date:long]",
+      plain: "On [when]",
+      shout: "[name:upper]!",
+      odd: "[a:b c] [x:nope] [n:number]",
+    },
+    formats: { upper: (value) => String(value).toUpperCase() },
+  });
+  i18n.loadFromValue(
+    { total: "Total: [amount:currency:EUR]", views: "[n:number] vistas" },
+    "es-ES"
+  );
+  i18n.loadFromValue({ views: "[n:number] Aufrufe" }, "de-DE");
+
+  it("formats numbers with the locale of the message", () => {
+    expect(i18n.t("total", { amount: 1234.5 })).toBe("Total: $1,234.50");
+    expect(i18n.t("views", { n: 1234567 })).toBe("1,234,567 views (1.2M)");
+    expect(i18n.t("views", { n: 1234567 }, "de-DE")).toBe("1.234.567 Aufrufe");
+    expect(i18n.t("total", { amount: 5 }, "es-ES")).toContain("5,00");
+    expect(i18n.t("ratio", { r: 0.25 })).toBe("25% done");
+    expect(i18n.t("round", { n: 2.6 })).toBe("3");
+  });
+
+  it("a message inherited from the default locale keeps that locale's format", () => {
+    expect(i18n.t("ratio", { r: 0.5 }, "es-ES")).toBe("50% done");
+  });
+
+  it("formats dates, also without an explicit format", () => {
+    const expected = new Intl.DateTimeFormat("en-US", {
+      dateStyle: "long",
+    }).format(when);
+    const medium = new Intl.DateTimeFormat("en-US", {
+      dateStyle: "medium",
+    }).format(when);
+    expect(i18n.t("day", { when })).toBe(`On ${expected}`);
+    expect(i18n.t("plain", { when })).toBe(`On ${medium}`);
+  });
+
+  it("uses custom formats and leaves unknown ones as plain text", () => {
+    expect(i18n.t("shout", { name: "ana" })).toBe("ANA!");
+    expect(i18n.t("odd", { x: 7, n: "abc" })).toBe("[a:b c] 7 abc");
+    expect(i18n.t("total")).toBe("Total: [amount:currency:USD]");
+  });
+});

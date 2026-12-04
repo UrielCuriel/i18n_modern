@@ -1,4 +1,4 @@
-import type { CompiledLocale } from "./compiled";
+import type { CompiledLocale, ValueFormatter } from "./compiled";
 
 /**
  * Operators allowed in conditional expressions
@@ -108,6 +108,11 @@ export interface I18nModernConfig {
    * provided value. Recommended for new projects.
    */
   strict?: boolean;
+  /**
+   * Custom formats for placeholders: `{ upper: (v) => String(v).toUpperCase() }`
+   * is used by `[name:upper]`. They take precedence over the built-in ones.
+   */
+  formats?: Record<string, ValueFormatter>;
   /** called when a key has no translation; return a string to use it */
   missing?: (key: string, locale: string) => string | void;
 }

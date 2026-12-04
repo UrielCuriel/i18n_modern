@@ -23,6 +23,13 @@ const builds = [
     target: "browser",
     entrypoints: ["src/index.ts", "src/runtime.ts"],
   },
+  // framework bindings: the framework itself is never bundled
+  {
+    ...shared,
+    target: "browser",
+    external: ["react", "vue"],
+    entrypoints: ["src/react.ts", "src/vue.ts", "src/store.ts"],
+  },
   // file system helpers, macros and the CLI
   {
     ...shared,

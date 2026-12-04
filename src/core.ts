@@ -105,6 +105,8 @@ export class I18nCore<T extends ILocales = ILocales> {
   #strict = false;
   #loader: LocaleLoader | undefined;
   #missing: I18nModernConfig["missing"];
+  #formats: I18nModernConfig["formats"];
+  #revision = 0;
   #listeners = new Set<() => void>();
   #loading = new Map<string, Promise<void>>();
   #chains = new Map<string, string[]>();
@@ -126,6 +128,7 @@ export class I18nCore<T extends ILocales = ILocales> {
     this.#strict = config.strict === true;
     this.#loader = config.loader;
     this.#missing = config.missing;
+    this.#formats = config.formats;
 
     if (isAccessor(config.locales)) {
       this.#localesGetter = config.locales.get as () => Record<
@@ -226,14 +229,23 @@ export class I18nCore<T extends ILocales = ILocales> {
    * Calls `listener` every time the current locale or the loaded
    * translations change. Returns the function that removes it.
    */
-  subscribe(listener: () => void): () => void {
+  subscribe = (listener: () => void): (() => void) => {
     this.#listeners.add(listener);
     return () => {
       this.#listeners.delete(listener);
     };
+  };
+
+  /**
+   * Grows every time the locale or the translations change. Useful as a
+   * snapshot for stores such as React's `useSyncExternalStore`.
+   */
+  get revision(): number {
+    return this.#revision;
   }
 
   #notify(): void {
+    this.#revision++;
     for (const listener of [...this.#listeners]) {
       listener();
     }
@@ -351,7 +363,7 @@ export class I18nCore<T extends ILocales = ILocales> {
       const resolved = resolveNode(
         node,
         values,
-        { locale: chain[i], strict: this.#strict },
+        { locale: chain[i], strict: this.#strict, formats: this.#formats },
         contextKey
       );
       if (resolved !== undefined) {

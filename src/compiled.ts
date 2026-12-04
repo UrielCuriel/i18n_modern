@@ -7,8 +7,21 @@
  * or inlined by a bundler at build time.
  */
 
-/** A piece of text: a literal string or a `[name]` placeholder. */
-export type CSegment = string | [name: string];
+/**
+ * A piece of text: a literal string, a `[name]` placeholder, or a
+ * placeholder with a format such as `[price:currency:USD]`.
+ */
+export type CSegment =
+  | string
+  | [name: string]
+  | [name: string, format: string, argument?: string];
+
+/** A custom format: receives the value, the locale and the optional argument. */
+export type ValueFormatter = (
+  value: unknown,
+  locale: string,
+  argument?: string
+) => string;
 
 /** A message without placeholders is kept as a plain string. */
 export type CText = string | CSegment[];
@@ -68,6 +81,9 @@ function isText(node: CNode | undefined): node is CText {
  * Splits "Hello [name]" into ["Hello ", ["name"]].
  * Returns the string untouched when it has no placeholders.
  */
+/** name:format or name:format:argument */
+const FORMATTED = /^([\w$]+):([\w-]+)(?::(.+))?$/;
+
 export function compileText(text: string): CText {
   if (!text.includes("[")) {
     return text;
@@ -80,7 +96,14 @@ export function compileText(text: string): CText {
     if (match.index > last) {
       segments.push(text.slice(last, match.index));
     }
-    segments.push([match[1]]);
+    const parts = FORMATTED.exec(match[1]);
+    segments.push(
+      parts
+        ? parts[3] === undefined
+          ? [parts[1], parts[2]]
+          : [parts[1], parts[2], parts[3]]
+        : [match[1]]
+    );
     last = pattern.lastIndex;
   }
   if (segments.length === 0) {
@@ -92,7 +115,104 @@ export function compileText(text: string): CText {
   return segments;
 }
 
-export function formatText(text: CText, values?: Values): string {
+const intlCache = new Map<string, (value: any) => string>();
+
+function intlFormatter(
+  locale: string,
+  format: string,
+  argument: string | undefined
+): ((value: any) => string) | null {
+  const id = `${locale}|${format}|${argument ?? ""}`;
+  let formatter = intlCache.get(id);
+  if (formatter !== undefined) return formatter;
+
+  const number = (options: Intl.NumberFormatOptions) => {
+    const intl = new Intl.NumberFormat(locale, options);
+    return (value: any) => {
+      const n = typeof value === "bigint" ? value : Number(value);
+      return typeof n === "number" && Number.isNaN(n)
+        ? String(value)
+        : intl.format(n);
+    };
+  };
+  const date = (options: Intl.DateTimeFormatOptions) => {
+    const intl = new Intl.DateTimeFormat(locale, options);
+    return (value: any) => {
+      const d = value instanceof Date ? value : new Date(value);
+      return Number.isNaN(d.getTime()) ? String(value) : intl.format(d);
+    };
+  };
+  const style = (argument ?? "medium") as "short" | "medium" | "long" | "full";
+
+  try {
+    switch (format) {
+      case "number":
+        formatter = number({});
+        break;
+      case "integer":
+        formatter = number({ maximumFractionDigits: 0 });
+        break;
+      case "percent":
+        formatter = number({ style: "percent" });
+        break;
+      case "compact":
+        formatter = number({ notation: "compact" });
+        break;
+      case "currency":
+        formatter = number({ style: "currency", currency: argument ?? "USD" });
+        break;
+      case "date":
+        formatter = date({ dateStyle: style });
+        break;
+      case "time":
+        formatter = date({ timeStyle: argument ? style : "short" });
+        break;
+      case "datetime":
+        formatter = date({ dateStyle: style, timeStyle: "short" });
+        break;
+      default:
+        return null;
+    }
+  } catch {
+    // unknown locale, currency or style: show the value as it is
+    formatter = String;
+  }
+  intlCache.set(id, formatter);
+  return formatter;
+}
+
+function formatValue(
+  value: unknown,
+  segment: Exclude<CSegment, string>,
+  options: FormatOptions | undefined
+): string {
+  const locale = options ? options.locale : "en";
+  const format = segment[1];
+  if (format === undefined) {
+    return value instanceof Date
+      ? intlFormatter(locale, "date", undefined)!(value)
+      : String(value);
+  }
+  const custom = options && options.formats && options.formats[format];
+  if (custom) {
+    return custom(value, locale, segment[2]);
+  }
+  const builtIn = intlFormatter(locale, format, segment[2]);
+  return builtIn ? builtIn(value) : String(value);
+}
+
+export interface FormatOptions {
+  /** locale used by the Intl based formats */
+  locale: string;
+  /** custom formats, by the name used in `[value:name]` */
+  formats?: Record<string, ValueFormatter>;
+}
+
+export function formatText(
+  text: CText,
+  values?: Values,
+  options?: FormatOptions
+): string {
   if (typeof text === "string") {
     return text;
   }
@@ -105,7 +225,10 @@ export function formatText(text: CText, values?: Values): string {
     }
     const name = segment[0];
     const value = values && hasOwn(values, name) ? values[name] : undefined;
-    out += value === undefined || value === null ? `[${name}]` : String(value);
+    out +=
+      value === undefined || value === null
+        ? `[${segment.join(":")}]`
+        : formatValue(value, segment, options);
   }
   return out;
 }
@@ -168,9 +291,7 @@ function pluralCategory(locale: string, n: number): string | undefined {
 
 const keyCache = new WeakMap<CObject, string[]>();
 
-export interface ResolveOptions {
-  /** locale the node belongs to, used for plural rules */
-  locale: string;
+export interface ResolveOptions extends FormatOptions {
   /**
    * When true a static key only matches the value of the variable in
    * context, never "any value that happens to be equal to the key".
@@ -193,10 +314,12 @@ export function resolveNode(
   fallback?: CText
 ): string | undefined {
   if (node === undefined) {
-    return fallback === undefined ? undefined : formatText(fallback, values);
+    return fallback === undefined
+      ? undefined
+      : formatText(fallback, values, options);
   }
   if (isText(node)) {
-    return formatText(node, values);
+    return formatText(node, values, options);
   }
 
   const children = node.k;
@@ -289,7 +412,7 @@ export function resolveNode(
 
   return nextFallback === undefined
     ? undefined
-    : formatText(nextFallback, values);
+    : formatText(nextFallback, values, options);
 }
 
 const pathCache = new WeakMap<CObject, Map<string, CNode | null>>();
