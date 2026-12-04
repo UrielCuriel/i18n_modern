@@ -2,24 +2,51 @@
   "name": "i18n_modern",
   "version": "2.1.0",
   "description": "library for add dynamic localization for node an browsers",
+  "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "default": "./dist/runtime.js"
+    },
+    "./fs": {
+      "types": "./dist/fs.d.ts",
+      "default": "./dist/fs.js"
+    },
+    "./macro": {
+      "types": "./dist/macro.d.ts",
+      "default": "./dist/macro.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "i18n-modern": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
   "scripts": {
     "clean": "rm -rf ./dist",
-    "build": "tsc --declaration --emitDeclarationOnly --outDir ./dist && bun build ./src/index.ts --outdir ./dist --target browser",
+    "build": "bun run scripts/build.ts",
     "test": "bun test",
     "bench": "bun run src/bench/evaluator.bench.ts",
     "bench:i18n": "bun run src/bench/i18n.bench.ts",
     "bench:all": "bun run bench && bun run bench:i18n",
-    "prepublish": "bun run build && bun test",
-    "publish": "bun publish",
     "release": "bunx standard-version",
     "release:fix": "bunx standard-version --release-as patch",
     "release:minor": "bunx standard-version --release-as minor",
     "release:major": "bunx standard-version --release-as major",
     "precommit": "bunx pretty-quick --staged",
-    "prepare": "bunx husky install"
+    "prepare": "bunx husky install",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "bun run build && bun test"
   },
   "keywords": [],
   "author": "",
